@@ -155,9 +155,3 @@ export const generateThemeFromColor = (colorName: ColorNames): Theme => {
     }
   }
 }
-
-export const colorThemes: Record<string, Theme> = {}
-
-for (const key of Object.keys(colors) as ColorNames[]) {
-  colorThemes[`color-${key}`] = generateThemeFromColor(key)
-}

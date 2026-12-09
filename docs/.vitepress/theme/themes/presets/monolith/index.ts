@@ -1,8 +1,9 @@
-import type { Theme } from '../types'
+import type { Theme } from '../../types'
+
+import './style.scss'
 
 export const monolithTheme: Theme = {
   displayName: 'Monolith',
-  preview: '',
   fonts: {
     body: "'JetBrains Mono', monospace"
   },
@@ -153,3 +154,5 @@ export const monolithTheme: Theme = {
     }
   }
 }
+
+export default monolithTheme

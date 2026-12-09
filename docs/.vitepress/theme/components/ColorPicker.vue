@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import type { ColorNames } from '../themes/configs/colors'
-import { themeRegistry } from '../themes/configs'
-import { normalizeColorName } from '../themes/configs/colors'
+import type { ColorNames } from '../themes/colors'
+import type { ThemeEntry } from '../themes/types'
+import { computed, ref } from 'vue'
+import { normalizeColorName } from '../themes/colors'
+import {
+  presetThemeEntries,
+  seasonalThemeEntries,
+  themeRegistry
+} from '../themes/registry'
+import { getActiveSeason } from '../themes/seasons'
 import { useTheme } from '../themes/themeHandler'
 import { colors } from '../utils/colors'
 
@@ -13,55 +20,163 @@ const emit = defineEmits<{
   select: [themeName: string]
 }>()
 
-const { setTheme, mode, themeName } = useTheme()
-
-const selectTheme = (name: string) => {
-  setTheme(name)
-  emit('select', name)
-}
+const { setTheme, mode, themeName, seasonalUnlocked, setSeasonalUnlocked } =
+  useTheme()
 
 const colorOptions = Object.keys(colors).filter(
   (key) => typeof colors[key as keyof typeof colors] === 'object'
 ) as Array<ColorNames>
 
-const presetThemeNames = Object.keys(themeRegistry).filter(
-  (k) => !k.startsWith('color-')
-)
+const reverseColorOptions = [...colorOptions].reverse()
+const unlockStep = ref(0)
+const lockStep = ref(0)
 
-const getThemePreviewStyle = (name: string) => {
-  const theme = themeRegistry[name]
-  if (!theme) return {}
-  const modeKey = (mode.value ?? 'light') as keyof typeof theme.modes
-  const modeColors = theme.modes[modeKey]
-
-  if (theme.preview) {
-    if (theme.preview.startsWith('http') || theme.preview.startsWith('data:')) {
-      return {
-        backgroundImage: `url(${theme.preview})`,
-        backgroundSize: 'cover'
-      }
-    }
-    return { background: theme.preview }
-  }
-
-  if (modeColors?.brand && modeColors.brand[1] && modeColors.brand[2]) {
-    return {
-      background: `linear-gradient(135deg, ${modeColors.brand[1]} 0%, ${modeColors.brand[2]} 100%)`
-    }
-  }
-
-  return { background: 'var(--vp-c-brand-1)' }
+const resetSequence = () => {
+  unlockStep.value = 0
+  lockStep.value = 0
 }
+
+const handleColorSequence = (color: ColorNames) => {
+  if (!seasonalUnlocked.value) {
+    lockStep.value = 0
+    if (color === colorOptions[unlockStep.value]) {
+      unlockStep.value += 1
+      if (unlockStep.value === colorOptions.length) {
+        unlockStep.value = 0
+        void setSeasonalUnlocked(true)
+      }
+    } else {
+      unlockStep.value = color === colorOptions[0] ? 1 : 0
+    }
+    return
+  }
+
+  unlockStep.value = 0
+  if (color === reverseColorOptions[lockStep.value]) {
+    lockStep.value += 1
+    if (lockStep.value === reverseColorOptions.length) {
+      lockStep.value = 0
+      void setSeasonalUnlocked(false)
+    }
+  } else {
+    lockStep.value = color === reverseColorOptions[0] ? 1 : 0
+  }
+}
+
+const selectColorTheme = (color: ColorNames) => {
+  handleColorSequence(color)
+  const id = `color-${color}`
+  void setTheme(id)
+  emit('select', id)
+}
+
+const selectTheme = (name: string) => {
+  resetSequence()
+  void setTheme(name)
+  emit('select', name)
+}
+
+const visibleSeasonalThemes = computed(() => {
+  if (seasonalUnlocked.value) {
+    return seasonalThemeEntries
+  }
+  const activeSeason = getActiveSeason()
+  if (!activeSeason) return []
+  return seasonalThemeEntries.filter((entry) => entry.id === activeSeason.id)
+})
+
+const getThemePreviewStyle = (entry: ThemeEntry) => {
+  const { preview } = entry
+  if (preview.type === 'image') {
+    return {
+      backgroundImage: `url(${preview.src})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat'
+    }
+  }
+
+  if (preview.type === 'gradient') {
+    const [start, end] = preview[mode.value ?? 'light']
+    return {
+      background: `linear-gradient(135deg, ${start} 0%, ${end} 100%)`
+    }
+  }
+
+  return { background: preview.value }
+}
+
+const getPreviewIcon = (entry: ThemeEntry) =>
+  'icon' in entry.preview ? entry.preview.icon : undefined
+
+const hasSwatchArtwork = (entry: ThemeEntry) =>
+  entry.preview.type === 'image' || Boolean(getPreviewIcon(entry))
+
+const hasSwatchBorder = (entry: ThemeEntry) =>
+  'border' in entry.preview && Boolean(entry.preview.border)
 
 const isColorActive = (color: string) => themeName.value === `color-${color}`
-
-const isPresetActive = (t: string) => {
-  return themeName.value === t
-}
+const isThemeActive = (id: string) => themeName.value === id
 </script>
 
 <template>
   <div class="color-picker-container">
+    <div v-if="visibleSeasonalThemes.length > 0" class="mb-3">
+      <div
+        class="text-[11px] font-semibold text-[var(--vp-c-text-3)] uppercase tracking-wider mb-2"
+      >
+        Seasonal Themes
+      </div>
+      <div
+        class="flex flex-wrap"
+        :class="compact ? 'gap-2' : 'gap-2.5'"
+        role="group"
+        aria-label="Seasonal Themes"
+      >
+        <div v-for="entry in visibleSeasonalThemes" :key="entry.id">
+          <button
+            type="button"
+            :class="[
+              'relative inline-flex items-center justify-center rounded-full cursor-pointer transition-all duration-200 w-7 h-7',
+              isThemeActive(entry.id)
+                ? compact
+                  ? 'ring-2 ring-[var(--vp-c-brand-1)] ring-offset-1 ring-offset-[var(--appearance-panel-surface,var(--vp-c-bg-elv))]'
+                  : 'scale-110 ring-2 ring-[var(--vp-c-brand-1)] ring-offset-2 ring-offset-[var(--vp-c-bg-elv)] shadow-sm'
+                : 'hover:scale-110 opacity-90 hover:opacity-100'
+            ]"
+            :title="themeRegistry[entry.id].displayName"
+            :aria-label="themeRegistry[entry.id].displayName"
+            :aria-pressed="isThemeActive(entry.id)"
+            @click="selectTheme(entry.id)"
+          >
+            <span
+              class="relative inline-flex items-center justify-center w-full h-full rounded-full overflow-hidden shadow-inner"
+              :style="getThemePreviewStyle(entry)"
+            >
+              <img
+                v-if="getPreviewIcon(entry)"
+                :src="getPreviewIcon(entry)"
+                alt=""
+                aria-hidden="true"
+                class="w-[64%] h-[64%] object-contain pointer-events-none select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+              />
+              <span
+                v-if="isThemeActive(entry.id)"
+                :class="[
+                  'absolute inset-0 inline-flex items-center justify-center rounded-full',
+                  hasSwatchArtwork(entry) ? 'bg-black/35' : ''
+                ]"
+              >
+                <span
+                  class="i-ph-check text-white text-[12px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                />
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="mb-3">
       <div
         class="text-[11px] font-semibold text-[var(--vp-c-text-3)] uppercase tracking-wider mb-2"
@@ -89,7 +204,7 @@ const isPresetActive = (t: string) => {
             :title="normalizeColorName(color)"
             :aria-label="normalizeColorName(color)"
             :aria-pressed="isColorActive(color)"
-            @click="selectTheme(`color-${color}`)"
+            @click="selectColorTheme(color)"
           >
             <span
               class="relative inline-flex items-center justify-center w-full h-full rounded-full shadow-inner"
@@ -122,43 +237,53 @@ const isPresetActive = (t: string) => {
         role="group"
         aria-label="Theme Presets"
       >
-        <div v-for="t in presetThemeNames" :key="t">
+        <div v-for="entry in presetThemeEntries" :key="entry.id">
           <button
             type="button"
             :class="[
               'relative inline-flex items-center justify-center rounded-full cursor-pointer transition-all duration-200',
-              compact ? 'w-5.5 h-5.5' : 'w-6 h-6',
-              isPresetActive(t)
+              compact ? 'w-[25px] h-[25px]' : 'w-[26px] h-[26px]',
+              isThemeActive(entry.id)
                 ? compact
                   ? 'ring-2 ring-[var(--vp-c-brand-1)] ring-offset-1 ring-offset-[var(--appearance-panel-surface,var(--vp-c-bg-elv))]'
                   : 'scale-110 ring-2 ring-[var(--vp-c-brand-1)] ring-offset-2 ring-offset-[var(--vp-c-bg-elv)] shadow-sm'
                 : 'hover:scale-110 opacity-85 hover:opacity-100'
             ]"
-            :title="themeRegistry[t].displayName"
-            :aria-label="themeRegistry[t].displayName"
-            :aria-pressed="isPresetActive(t)"
-            @click="selectTheme(t)"
+            :title="themeRegistry[entry.id].displayName"
+            :aria-label="themeRegistry[entry.id].displayName"
+            :aria-pressed="isThemeActive(entry.id)"
+            @click="selectTheme(entry.id)"
           >
             <span
-              class="relative inline-flex items-center justify-center w-full h-full rounded-full shadow-inner"
-              :style="
-                Object.assign(
-                  {
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    backgroundRepeat: 'no-repeat'
-                  },
-                  getThemePreviewStyle(t)
-                )
-              "
+              :class="[
+                'relative inline-flex items-center justify-center w-full h-full rounded-full overflow-hidden shadow-inner',
+                hasSwatchBorder(entry)
+                  ? 'ring-1 ring-inset ring-[color-mix(in_srgb,var(--vp-c-text-1)_20%,transparent)]'
+                  : ''
+              ]"
+              :style="getThemePreviewStyle(entry)"
             >
-              <span
-                v-if="isPresetActive(t)"
-                :class="[
-                  'i-ph-check text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]',
-                  compact ? 'text-[10px]' : 'text-[11px]'
-                ]"
+              <img
+                v-if="getPreviewIcon(entry)"
+                :src="getPreviewIcon(entry)"
+                alt=""
+                aria-hidden="true"
+                class="w-[64%] h-[64%] object-contain pointer-events-none select-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
               />
+              <span
+                v-if="isThemeActive(entry.id)"
+                :class="[
+                  'absolute inset-0 inline-flex items-center justify-center rounded-full',
+                  hasSwatchArtwork(entry) ? 'bg-black/35' : ''
+                ]"
+              >
+                <span
+                  :class="[
+                    'i-ph-check text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]',
+                    compact ? 'text-[10px]' : 'text-[11px]'
+                  ]"
+                />
+              </span>
             </span>
           </button>
         </div>

@@ -10,7 +10,7 @@ hero:
     title: December Updates ❄️
     link: /posts/dec-2026
   image:
-    src: test.png
+    src: fmhy-logo.svg
     alt: FMHY Icon
   actions:
     - theme: brand
@@ -119,69 +119,86 @@ features:
 ---
 
 <script setup>
-import { onMounted } from 'vue'
+import { withBase } from 'vitepress'
+import { onMounted, onUnmounted, watch } from 'vue'
+import { useTheme } from './.vitepress/theme/themes/themeHandler'
+
+const { themeName, branding } = useTheme()
+
+const defaultHeroSrc = withBase('/fmhy-logo.svg')
+const defaultUwuSrc = withBase('/logo-uwu.svg')
+
+const getTargetHeroSrc = (isUwu) => {
+  if (isUwu) {
+    return branding.value?.heroUwuImage ?? defaultUwuSrc
+  }
+  return branding.value?.heroImage ?? defaultHeroSrc
+}
+
+const syncHeroImages = () => {
+  if (typeof document === 'undefined') return
+  let isUwu = false
+  try {
+    isUwu = localStorage.getItem('uwu') === 'true'
+  } catch {}
+  const src = getTargetHeroSrc(isUwu)
+  document.querySelectorAll('.VPImage.image-src').forEach((img) => {
+    img.src = src
+  })
+}
+
+let heroImage = null
+let handleClick = null
 
 onMounted(() => {
-  var preferredKawaii
-  try {
-    preferredKawaii = localStorage.getItem('uwu')
-  } catch (err) {}
   const urlParams = new URLSearchParams(window.location.search)
   const kawaii = urlParams.get('uwu')
-  const isOctober = new Date().getMonth() === 9
-  const heroSrc = isOctober ? '/hall.png' : '/test.png'
-  const kawaiiSrc = isOctober ? '/uwu-hall.png' : '/logo-uwu.svg'
-  const setKawaii = () => {
-    const images = document.querySelectorAll('.VPImage.image-src')
-    images.forEach((img) => {
-      img.src = kawaiiSrc
-    })
-  }
-  const resetKawaii = () => {
-    const images = document.querySelectorAll('.VPImage.image-src')
-    images.forEach((img) => {
-      img.src = heroSrc
-    })
-  }
+
   if (kawaii === 'true') {
     try {
-      localStorage.setItem('uwu', true)
-    } catch (err) {}
-    console.log('uwu mode enabled. Disable with "?uwu=false".');
-    setKawaii()
+      localStorage.setItem('uwu', 'true')
+    } catch {}
+    console.log('uwu mode enabled. Disable with "?uwu=false".')
   } else if (kawaii === 'false') {
     try {
-      localStorage.removeItem('uwu', false)
-    } catch (err) {}
-    resetKawaii()
-  } else if (preferredKawaii) {
-    setKawaii()
-  } else {
-    resetKawaii()
+      localStorage.removeItem('uwu')
+    } catch {}
   }
 
-  let clickCount = 0;
-  const heroImage = document.querySelector('.VPImage.image-src');
+  syncHeroImages()
 
-  const handleClick = () => {
-    clickCount += 1;
+  let clickCount = 0
+  heroImage = document.querySelector('.VPImage.image-src')
+
+  handleClick = () => {
+    clickCount += 1
     if (clickCount === 5) {
-      const isKawaii = localStorage.getItem('uwu') === 'true';
-      if (isKawaii) {
-        localStorage.removeItem('uwu');
-        resetKawaii();
-        console.log('uwu mode disabled.');
-      } else {
-        localStorage.setItem('uwu', true);
-        setKawaii();
-        console.log('uwu mode enabled after 5 clicks.');
-      }
-      clickCount = 0;
+      let isKawaii = false
+      try {
+        isKawaii = localStorage.getItem('uwu') === 'true'
+        if (isKawaii) {
+          localStorage.removeItem('uwu')
+          console.log('uwu mode disabled.')
+        } else {
+          localStorage.setItem('uwu', 'true')
+          console.log('uwu mode enabled after 5 clicks.')
+        }
+      } catch {}
+      syncHeroImages()
+      clickCount = 0
     }
-  };
+  }
 
-  if (heroImage) {
-    heroImage.addEventListener('click', handleClick);
+  heroImage?.addEventListener('click', handleClick)
+})
+
+watch([themeName, branding], () => {
+  syncHeroImages()
+})
+
+onUnmounted(() => {
+  if (heroImage && handleClick) {
+    heroImage.removeEventListener('click', handleClick)
   }
 })
 </script>

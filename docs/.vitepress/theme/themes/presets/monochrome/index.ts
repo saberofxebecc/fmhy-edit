@@ -1,8 +1,9 @@
-import type { Theme } from '../types'
+import type { Theme } from '../../types'
+
+import './style.scss'
 
 export const monochromeTheme: Theme = {
   displayName: 'Monochrome',
-  preview: '#808080',
   modes: {
     light: {
       brand: {
@@ -148,3 +149,5 @@ export const monochromeTheme: Theme = {
     }
   }
 }
+
+export default monochromeTheme

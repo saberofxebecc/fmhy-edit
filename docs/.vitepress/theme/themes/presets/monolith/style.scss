@@ -1,0 +1,63 @@
+/* Monolith Theme — Sharp scrollbar, uppercase headings, squared callouts */
+html[data-theme='monolith'] {
+  .VPDoc {
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      letter-spacing: 0.05em;
+    }
+  }
+
+  .vp-doc .custom-block {
+    border-radius: 0 !important;
+    border: 2px solid;
+    border-left-width: 6px;
+    box-shadow: none;
+
+    &.info {
+      border-color: var(--vp-custom-block-info-border);
+      border-left-color: var(--vp-custom-block-info-border);
+    }
+
+    &.tip {
+      border-color: var(--vp-custom-block-tip-border);
+      border-left-color: var(--vp-custom-block-tip-border);
+    }
+
+    &.warning {
+      border-color: var(--vp-custom-block-warning-border);
+      border-left-color: var(--vp-custom-block-warning-border);
+    }
+
+    &.danger {
+      border-color: var(--vp-custom-block-danger-border);
+      border-left-color: var(--vp-custom-block-danger-border);
+    }
+  }
+
+  ::-webkit-scrollbar,
+  ::-webkit-scrollbar-thumb {
+    border-radius: 0;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--vp-c-brand-1);
+
+    &:hover {
+      background: var(--vp-c-brand-2);
+    }
+  }
+
+  #nprogress .bar {
+    border-radius: 0;
+  }
+}
